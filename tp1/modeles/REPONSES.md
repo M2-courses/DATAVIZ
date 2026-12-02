@@ -1,6 +1,6 @@
 # Réponses — TP 1
 
-**Nom :** _______________  **Date :** 02/12/2026
+**Nom :** Rasetrarinjanahary Zo Tina (ETU002597)  **Date :** 02/12/2026
 
 ## Partie A — Lecture critique
 
