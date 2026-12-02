@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>TP 3 : D3.js</title>
+<style>
+  body { font-family: Calibri, Arial, sans-serif; margin: 24px; color: #0C101F; }
+  h1 { color: #222E76; font-size: 26px; }
+  h2 { color: #222E76; font-size: 20px; margin-top: 36px; }
+  svg { background: #fff; border: 1px solid #E3E6EC; }
+  #titre { font-size: 20px; }
+</style>
+</head>
+<body>
+<h1>TP 3 : construire un graphique avec D3.js</h1>
+<p id="titre">Ce texte va être modifié par D3 (étape A1).</p>
+
+<h2>A2. Liaison de données</h2>
+<svg id="a2" width="500" height="120"></svg>
+
+<h2>A3. Échelles et axes</h2>
+<svg id="a3" width="500" height="260"></svg>
+
+<h2>B1. Barres : ventes de décembre par catégorie</h2>
+<svg id="b1" width="640" height="360"></svg>
+
+<h2>B2. Courbes : ventes mensuelles, avec annotation</h2>
+<svg id="b2" width="860" height="460"></svg>
+
+<script src="../lib/d3.min.js"></script>
+<script src="donnees.js"></script>
+<script>
+/* ------------------------------------------------------------
+   Pas de serveur : ouvrez ce fichier directement dans le navigateur.
+   Console (F12) pour voir les erreurs. Variable disponible : VENTES
+   (tableau d'objets : { mois, categorie, ventes }).
+   ------------------------------------------------------------ */
+
+// A1. Sélection (10 min)
+// test console : d3.select("#titre") renvoie le 1er match, d3.selectAll("h2") renvoie tous les h2
+d3.select("#titre")
+  .text("Ce texte a été changé par D3 (étape A1)")
+  .style("color", "#222E76");
+
+
+// A2. Liaison de données (15 min)
+const valeurs = [42, 35, 28, 21];
+// 1er essai : y = 0 -> les barres pendent du haut du SVG (origine en haut à gauche).
+// Corrigé avec y = 110 - hauteur pour les faire partir du bas (ligne de base à 110).
+d3.select("#a2")
+  .selectAll("rect")
+  .data(valeurs)
+  .join("rect")
+  .attr("x", (d, i) => i * 80)
+  .attr("y", d => 110 - d * 2)
+  .attr("width", 60)
+  .attr("height", d => d * 2)
+  .attr("fill", "#0072B2");
+
+
+// A3. Échelles et axes (15 min)
+const noms = ["Nord", "Sud", "Est", "Ouest"];
+
+const margeA3 = { haut: 20, droite: 20, bas: 30, gauche: 40 };
+const largeurA3 = 500 - margeA3.gauche - margeA3.droite;
+const hauteurA3 = 260 - margeA3.haut - margeA3.bas;
+
+const xA3 = d3.scaleBand().domain(noms).range([0, largeurA3]).padding(0.25);
+const yA3 = d3.scaleLinear().domain([0, 50]).range([hauteurA3, 0]);
+
+const gA3 = d3.select("#a3")
+  .append("g")
+  .attr("transform", `translate(${margeA3.gauche},${margeA3.haut})`);
+
+gA3.selectAll("rect")
+  .data(valeurs)
+  .join("rect")
+  .attr("x", (d, i) => xA3(noms[i]))
+  .attr("y", d => yA3(d))
+  .attr("width", xA3.bandwidth())
+  .attr("height", d => hauteurA3 - yA3(d))
+  .attr("fill", "#0072B2");
+
+gA3.append("g")
+  .attr("transform", `translate(0,${hauteurA3})`)
+  .call(d3.axisBottom(xA3));
+
+gA3.append("g")
+  .call(d3.axisLeft(yA3));
+
+
+// B1. Barres (20 min)
+const decembre = VENTES.filter(d => d.mois === "2025-12");
+
+const margeB1 = { haut: 30, droite: 30, bas: 40, gauche: 50 };
+const largeurB1 = 640 - margeB1.gauche - margeB1.droite;
+const hauteurB1 = 360 - margeB1.haut - margeB1.bas;
+
+const xB1 = d3.scaleBand()
+  .domain(decembre.map(d => d.categorie))
+  .range([0, largeurB1])
+  .padding(0.3);
+
+const yB1 = d3.scaleLinear()
+  .domain([0, d3.max(decembre, d => d.ventes)])
+  .nice()
+  .range([hauteurB1, 0]);
+
+const gB1 = d3.select("#b1")
+  .append("g")
+  .attr("transform", `translate(${margeB1.gauche},${margeB1.haut})`);
+
+gB1.selectAll("rect")
+  .data(decembre)
+  .join("rect")
+  .attr("x", d => xB1(d.categorie))
+  .attr("y", d => yB1(d.ventes))
+  .attr("width", xB1.bandwidth())
+  .attr("height", d => hauteurB1 - yB1(d.ventes))
+  .attr("fill", "#0072B2");
+
+// valeur écrite au bout (au-dessus) de chaque barre
+gB1.selectAll("text.valeur")
+  .data(decembre)
+  .join("text")
+  .attr("class", "valeur")
+  .attr("x", d => xB1(d.categorie) + xB1.bandwidth() / 2)
+  .attr("y", d => yB1(d.ventes) - 8)
+  .attr("text-anchor", "middle")
+  .attr("font-size", 13)
+  .text(d => d.ventes);
+
+gB1.append("g")
+  .attr("transform", `translate(0,${hauteurB1})`)
+  .call(d3.axisBottom(xB1));
+
+gB1.append("g")
+  .call(d3.axisLeft(yB1));
+
+
+// B2. Courbes (30 min)
+const parseMois = d3.timeParse("%Y-%m");
+const donneesB2 = VENTES.map(d => ({ ...d, date: parseMois(d.mois) }));
+const parCategorie = d3.group(donneesB2, d => d.categorie);
+
+const margeB2 = { haut: 60, droite: 90, bas: 40, gauche: 55 };
+const largeurB2 = 860 - margeB2.gauche - margeB2.droite;
+const hauteurB2 = 460 - margeB2.haut - margeB2.bas;
+
+const xB2 = d3.scaleTime()
+  .domain(d3.extent(donneesB2, d => d.date))
+  .range([0, largeurB2]);
+
+const yB2 = d3.scaleLinear()
+  .domain([0, d3.max(donneesB2, d => d.ventes)])
+  .nice()
+  .range([hauteurB2, 0]);
+
+const ligne = d3.line()
+  .x(d => xB2(d.date))
+  .y(d => yB2(d.ventes));
+
+// cahier des charges du TP2 : Boissons en avant, les autres en gris avec un style différent
+const styleSeries = {
+  "Boissons": { couleur: "#0C2D6B", largeur: 3, tiret: null },
+  "Snacks": { couleur: "#8A8A8A", largeur: 1.8, tiret: "6,4" },
+  "Hygiène": { couleur: "#B5B5B5", largeur: 1.8, tiret: "2,3" },
+};
+
+const svgB2 = d3.select("#b2");
+
+svgB2.append("text")
+  .attr("x", margeB2.gauche)
+  .attr("y", 24)
+  .attr("font-size", 18)
+  .attr("font-weight", "bold")
+  .text("La campagne d'été a fait décoller les Boissons, pas les autres catégories");
+
+svgB2.append("text")
+  .attr("x", margeB2.gauche)
+  .attr("y", 44)
+  .attr("font-size", 13)
+  .attr("fill", "#555")
+  .text("Ventes mensuelles par catégorie, en milliers d'unités — 2025");
+
+const gB2 = svgB2.append("g")
+  .attr("transform", `translate(${margeB2.gauche},${margeB2.haut})`);
+
+gB2.append("g")
+  .attr("transform", `translate(0,${hauteurB2})`)
+  .call(d3.axisBottom(xB2));
+
+gB2.append("g")
+  .call(d3.axisLeft(yB2));
+
+gB2.append("text")
+  .attr("transform", `translate(-40,${hauteurB2 / 2}) rotate(-90)`)
+  .attr("text-anchor", "middle")
+  .attr("font-size", 12)
+  .text("Ventes (milliers d'unités)");
+
+// annotation : ligne verticale + texte sur l'événement qui explique la rupture
+const dateCampagne = parseMois("2025-06");
+gB2.append("line")
+  .attr("x1", xB2(dateCampagne))
+  .attr("x2", xB2(dateCampagne))
+  .attr("y1", 0)
+  .attr("y2", hauteurB2)
+  .attr("stroke", "#999")
+  .attr("stroke-dasharray", "3,3");
+
+gB2.append("text")
+  .attr("x", xB2(dateCampagne) + 6)
+  .attr("y", 14)
+  .attr("font-size", 12)
+  .attr("fill", "#555")
+  .text("Campagne de juin");
+
+for (const [categorie, serie] of parCategorie) {
+  serie.sort((a, b) => a.date - b.date);
+  const style = styleSeries[categorie];
+
+  const chemin = gB2.append("path")
+    .datum(serie)
+    .attr("fill", "none")
+    .attr("stroke", style.couleur)
+    .attr("stroke-width", style.largeur)
+    .attr("d", ligne);
+
+  if (style.tiret) chemin.attr("stroke-dasharray", style.tiret);
+
+  const dernier = serie[serie.length - 1];
+  gB2.append("text")
+    .attr("x", xB2(dernier.date) + 8)
+    .attr("y", yB2(dernier.ventes))
+    .attr("dominant-baseline", "middle")
+    .attr("font-size", 13)
+    .attr("font-weight", categorie === "Boissons" ? "bold" : "normal")
+    .attr("fill", style.couleur)
+    .text(categorie);
+}
+
+</script>
+</body>
+</html>
