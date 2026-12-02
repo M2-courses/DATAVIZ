@@ -10,10 +10,10 @@
 
 | Situation | Famille | Justification en une phrase |
 |---|---|---|
-| 1. Part de marché de cinq opérateurs | Qualitative | Ce sont des catégories sans ordre entre elles (Orange n'est pas "plus" qu'un autre opérateur), donc il faut des couleurs bien distinctes, pas un dégradé. |
-| 2. Température moyenne par mois | Séquentielle | C'est une seule grandeur qui va du plus froid au plus chaud, un dégradé d'une seule teinte (clair → foncé) suffit à montrer l'intensité. |
-| 3. Écart des résultats à l'objectif | Divergente | Il y a un vrai zéro au milieu (l'objectif atteint) et deux sens opposés (en dessous / au-dessus), donc deux teintes qui partent d'un centre neutre. |
-| 4. Densité de population en cinq classes | Séquentielle | Les 5 classes sont ordonnées de la densité la plus faible à la plus forte, un dégradé d'une seule couleur montre bien la progression. |
+| 1. Part de marché de cinq opérateurs | Qualitative | Pas d'ordre entre les opérateurs, juste des catégories à distinguer, donc couleurs bien différentes plutôt qu'un dégradé. |
+| 2. Température moyenne par mois | Séquentielle | Une seule grandeur qui va du plus froid au plus chaud, un dégradé d'une teinte suffit. |
+| 3. Écart des résultats à l'objectif | Divergente | Il y a un vrai zéro (objectif atteint) avec deux sens opposés, donc deux teintes qui partent d'un centre neutre. |
+| 4. Densité de population en cinq classes | Séquentielle | Classes ordonnées de faible à forte densité → dégradé d'une seule couleur. |
 
 ### A2. Contraste
 
@@ -21,12 +21,12 @@ J'ai lancé le script sur les 6 couples, voilà ce que ça donne :
 
 | N° | Rapport mesuré | Seuil 4,5 atteint (oui/non) | Correction proposée (code hexadécimal) |
 |---|---|---|---|
-| 1 | 12,21 | Oui | — (déjà bon) |
-| 2 | 2,45 | Non | `#52801C` (vert plus foncé, rapport 4,71) |
-| 3 | 2,85 | Non | `#6B6B6B` (gris plus foncé, rapport 5,33) |
-| 4 | 4,71 | Oui | — (déjà bon) |
-| 5 | 5,19 | Oui | — (déjà bon) |
-| 6 | 2,25 | Non | `#8A5F00` (orange/marron plus foncé, rapport 5,65) |
+| 1 | 12,21 | Oui, large | — |
+| 2 | 2,45 | Non | `#52801C`, rapport 4,71 |
+| 3 | 2,85 | Non | `#6B6B6B`, 5,33 |
+| 4 | 4,71 | Oui (tout juste) | — |
+| 5 | 5,19 | Oui | — |
+| 6 | 2,25 | Non, le pire des 6 | `#8A5F00`, 5,65 |
 
 Les couples 2, 3 et 6 sont tous trop clairs par rapport au fond blanc. Pour corriger j'ai juste assombri chaque couleur en gardant à peu près la même teinte, jusqu'à repasser au-dessus de 4,5.
 
@@ -53,11 +53,11 @@ J'ai d'abord tracé les 3 courbes vite fait pour voir ce qui ressortait : Snacks
 
 | Élément | Choix | Justification |
 |---|---|---|
-| Type de graphique | Courbe (line chart), une ligne par catégorie | On regarde une évolution dans le temps sur 12 mois, la courbe est ce qui montre le mieux une tendance/rupture |
-| Série mise en avant et couleur | Boissons, en bleu foncé (#0072B2), trait épais | C'est la série qui porte le message, donc c'est elle qui doit sauter aux yeux en premier |
-| Couleur et style des autres séries | Snacks et Hygiène en gris clair, traits plus fins, avec des styles différents (tirets pour Snacks, pointillés pour Hygiène) | Elles servent juste de contexte, pas besoin de couleur vive ; les styles de trait différents permettent de les distinguer même en niveaux de gris |
-| Annotation | Flèche + texte "Campagne été : +63 % en un mois" pointant vers juin | Ça situe directement l'événement qui explique la rupture, sans obliger le lecteur à deviner |
-| Axe vertical (départ, unité) | Commence à 0, unité "Ventes (milliers d'unités)", source indiquée en bas | Pour ne pas exagérer visuellement la hausse (même défaut que le graphique 1 du TP1 si on tronque l'axe) |
+| Type de graphique | Courbe, une par catégorie | Évolution sur 12 mois → la courbe montre le mieux une tendance ou une rupture |
+| Série mise en avant et couleur | Boissons en bleu foncé (#0072B2), trait épais | C'est elle qui porte le message, donc c'est elle qui doit sauter aux yeux |
+| Couleur et style des autres séries | Snacks et Hygiène en gris, tirets pour l'une, pointillés pour l'autre | Simple contexte, pas besoin de couleur vive ; les styles différents aident même sans couleur |
+| Annotation | Flèche + "Campagne été : +63 % en un mois" vers juin | Situe directement l'événement, le lecteur n'a pas à deviner |
+| Axe vertical | Part de 0, unité indiquée, source en bas | Sinon on retombe dans le défaut de l'axe tronqué vu au graphique 1 du TP1 |
 
 Pas de légende à part : j'ai mis le nom de chaque série directement au bout de sa courbe, ça évite d'avoir à faire des allers-retours entre le graphique et une légende.
 
