@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>TP 4 : interaction et données volumineuses</title>
+<style>
+  body { font-family: Calibri, Arial, sans-serif; margin: 24px; color: #0C101F; }
+  h1 { color: #222E76; font-size: 26px; }
+  h2 { color: #222E76; font-size: 20px; margin-top: 36px; }
+  svg, canvas { background: #fff; border: 1px solid #E3E6EC; display: block; }
+  select { font-size: 17px; padding: 4px 8px; }
+  #infobulle { position: absolute; pointer-events: none; opacity: 0; background: #0C101F; color: #fff;
+               padding: 6px 10px; border-radius: 6px; font-size: 16px; }
+  .mesure { font-size: 17px; color: #4A4F5E; margin: 6px 0 0; }
+  .panneaux { display: flex; flex-wrap: wrap; gap: 24px; }
+  rect.barre:focus { outline: 3px solid #E69F00; }
+</style>
+</head>
+<body>
+<h1>TP 4 : interaction et données volumineuses</h1>
+<div id="infobulle"></div>
+
+<h2>A. Ventes par catégorie, mois au choix</h2>
+<label for="choixMois">Mois : </label><select id="choixMois"></select>
+<svg id="a" width="640" height="360" role="img" aria-labelledby="a-titre"><title id="a-titre">Ventes par catégorie pour le mois choisi, en milliers d'unités</title></svg>
+
+<h2>B. 6000 clients : âge et dépense mensuelle</h2>
+<div class="panneaux">
+  <div><b>B1. Cercles SVG, opacité pleine</b><br><svg id="b1" width="440" height="320"></svg><p class="mesure" id="m1"></p></div>
+  <div><b>B2. Cercles SVG, transparence</b><br><svg id="b2" width="440" height="320"></svg><p class="mesure" id="m2"></p></div>
+  <div><b>B3. Agrégation en cases (carte de densité)</b><br><svg id="b3" width="440" height="320"></svg><p class="mesure" id="m3"></p></div>
+  <div><b>B4. Canevas</b><br><canvas id="b4" width="440" height="320"></canvas><p class="mesure" id="m4"></p></div>
+</div>
+
+<script src="../lib/d3.min.js"></script>
+<script src="donnees.js"></script>
+<script src="volumineuses.js"></script>
+<script>
+/* ------------------------------------------------------------
+   Ouvrez ce fichier directement dans le navigateur (pas de serveur).
+   Console (F12) pour lire les erreurs.
+   Variables disponibles :
+     VENTES  : [{ mois, categorie, ventes }]   (comme au TP 3)
+     POINTS  : [[age, depense], ...]           (6000 clients fictifs)
+   ------------------------------------------------------------ */
+const NAVY = "#222E76", GRIS = "#8A8F9E", ORANGE = "#E69F00";
+const infobulle = d3.select("#infobulle");
+
+// Outils fournis : afficher / cacher l'info-bulle près de la souris
+const montrer = (event, texte) => infobulle.style("opacity", 1).text(texte)
+  .style("left", (event.pageX + 12) + "px").style("top", (event.pageY - 28) + "px");
+const cacher = () => infobulle.style("opacity", 0);
+
+/* ---------- A. Barres interactives (40 min) ---------- */
+// A1 (10 min) : liste des mois dans <select id="choixMois">
+const categories = ["Boissons", "Snacks", "Hygiène"]; // ordre fixe, pour que les barres ne changent pas de place d'un mois à l'autre
+const mois = Array.from(new Set(VENTES.map(d => d.mois))).sort();
+
+d3.select("#choixMois")
+  .selectAll("option")
+  .data(mois)
+  .join("option")
+  .attr("value", d => d)
+  .text(d => d.split("-").reverse().join("/")); // "2025-06" -> "06/2025", plus lisible
+
+// A2 (10 min) : barres du mois choisi, avec échelles et axes (reprise du TP 3).
+// Le domaine de y est FIXE de 0 à 100 (voir REPONSES.md : sinon chaque mois aurait sa propre échelle).
+const margeA = { haut: 20, droite: 20, bas: 40, gauche: 50 };
+const largeurA = 640 - margeA.gauche - margeA.droite;
+const hauteurA = 360 - margeA.haut - margeA.bas;
+
+const xA = d3.scaleBand().domain(categories).range([0, largeurA]).padding(0.3);
+const yA = d3.scaleLinear().domain([0, 100]).range([hauteurA, 0]);
+
+const gA = d3.select("#a")
+  .append("g")
+  .attr("transform", `translate(${margeA.gauche},${margeA.haut})`);
+
+gA.append("g").attr("transform", `translate(0,${hauteurA})`).call(d3.axisBottom(xA));
+gA.append("g").call(d3.axisLeft(yA));
+
+// A4 (10 min) : mise à jour, transition avec clé, accessibilité clavier (TODO 5 inclus ci-dessous).
+function mettreAJour(moisChoisi) {
+  const donneesMois = VENTES.filter(d => d.mois === moisChoisi);
+
+  const barres = gA.selectAll("rect.barre")
+    .data(donneesMois, d => d.categorie) // la clé : chaque barre "appartient" à sa catégorie, pas à sa position
+    .join(
+      entrer => entrer.append("rect")
+        .attr("class", "barre")
+        .attr("x", d => xA(d.categorie))
+        .attr("width", xA.bandwidth())
+        .attr("y", hauteurA)
+        .attr("height", 0) // les nouvelles barres partent de la ligne de base et montent en transition
+        .attr("fill", NAVY)
+        .attr("tabindex", 0)   // TODO 5 : atteignable au clavier (touche Tab)
+        .attr("role", "img"),  // TODO 5 : lue comme une image par un lecteur d'écran
+      mettre => mettre,
+      sortir => sortir.remove()
+    );
+
+  barres
+    .attr("aria-label", d => `${d.categorie} : ${d.ventes}`) // TODO 5 : texte lu par le lecteur d'écran
+    // A3 : info-bulle à la souris ET au focus clavier (sinon la touche Tab n'affiche rien)
+    .on("mouseover", (event, d) => montrer(event, `${d.categorie} : ${d.ventes}`))
+    .on("mouseout", cacher)
+    .on("focus", (event, d) => montrer(event, `${d.categorie} : ${d.ventes}`))
+    .on("blur", cacher);
+
+  barres.transition().duration(700)
+    .attr("y", d => yA(d.ventes))
+    .attr("height", d => hauteurA - yA(d.ventes));
+}
+
+d3.select("#choixMois")
+  .property("value", "2025-06")
+  .on("change", (event) => mettreAJour(event.target.value));
+
+mettreAJour("2025-06"); // on démarre sur le mois de la campagne, comme au TP 3
+
+
+/* ---------- B. Données volumineuses (50 min) ---------- */
+// Cadre commun fourni : marges, échelles et axes pour les quatre panneaux.
+const mB = { haut: 10, droite: 10, bas: 36, gauche: 46 };
+const LB = 440, HB = 320;
+const xB = d3.scaleLinear().domain([15, 78]).range([mB.gauche, LB - mB.droite]);
+const yB = d3.scaleLinear().domain([0, 400]).range([HB - mB.bas, mB.haut]);
+const habillerB = (svg) => {
+  svg.append("g").attr("transform", `translate(0,${HB - mB.bas})`).call(d3.axisBottom(xB).ticks(6));
+  svg.append("g").attr("transform", `translate(${mB.gauche},0)`).call(d3.axisLeft(yB).ticks(5));
+  svg.append("text").attr("x", LB / 2).attr("y", HB - 4).attr("text-anchor", "middle").attr("font-size", 14).text("Âge");
+};
+// Mesure du temps de dessin : chrono("m1", () => { ...votre code... });
+const chrono = (id, f) => { const t = performance.now(); f(); document.getElementById(id).textContent = `Dessin : ${Math.round(performance.now() - t)} ms`; };
+
+// B1 (10 min) : un cercle SVG par client, opacité pleine.
+chrono("m1", () => {
+  const svg = d3.select("#b1");
+  habillerB(svg);
+  svg.selectAll("circle")
+    .data(POINTS)
+    .join("circle")
+    .attr("cx", d => xB(d[0]))
+    .attr("cy", d => yB(d[1]))
+    .attr("r", 3)
+    .attr("fill", NAVY);
+});
+
+// B2 (10 min) : même chose avec .attr("fill-opacity", 0.12).
+chrono("m2", () => {
+  const svg = d3.select("#b2");
+  habillerB(svg);
+  svg.selectAll("circle")
+    .data(POINTS)
+    .join("circle")
+    .attr("cx", d => xB(d[0]))
+    .attr("cy", d => yB(d[1]))
+    .attr("r", 3)
+    .attr("fill", NAVY)
+    .attr("fill-opacity", 0.12);
+});
+
+// B3 (15 min) : agrégation en cases (âge par pas de 3, dépense par pas de 20).
+chrono("m3", () => {
+  const svg = d3.select("#b3");
+  habillerB(svg);
+
+  const pasAge = 3, pasDepense = 20;
+  const compteurs = new Map();
+  POINTS.forEach(([age, depense]) => {
+    const caseAge = Math.floor(age / pasAge) * pasAge;
+    const caseDepense = Math.floor(depense / pasDepense) * pasDepense;
+    const cle = `${caseAge},${caseDepense}`;
+    compteurs.set(cle, (compteurs.get(cle) || 0) + 1);
+  });
+
+  const cases = Array.from(compteurs, ([cle, n]) => {
+    const [caseAge, caseDepense] = cle.split(",").map(Number);
+    return { caseAge, caseDepense, n };
+  });
+
+  const maxCompteur = d3.max(cases, d => d.n);
+  const couleur = d3.scaleSequential(d3.interpolateBlues).domain([0, maxCompteur]);
+
+  // largeur/hauteur d'une case en pixels : constantes car les échelles sont linéaires
+  const largeurCase = xB(xB.domain()[0] + pasAge) - xB(xB.domain()[0]);
+  const hauteurCase = yB(0) - yB(pasDepense);
+
+  svg.selectAll("rect")
+    .data(cases)
+    .join("rect")
+    .attr("x", d => xB(d.caseAge))
+    .attr("y", d => yB(d.caseDepense + pasDepense)) // le haut de la case correspond à la valeur la plus haute
+    .attr("width", largeurCase)
+    .attr("height", hauteurCase)
+    .attr("fill", d => couleur(d.n));
+});
+
+// B4 (15 min) : canevas, mêmes points, sans élément DOM par point.
+chrono("m4", () => {
+  const ctx = document.getElementById("b4").getContext("2d");
+  ctx.fillStyle = NAVY;
+  POINTS.forEach(([age, depense]) => {
+    ctx.beginPath();
+    ctx.arc(xB(age), yB(depense), 3, 0, 2 * Math.PI);
+    ctx.fill();
+  });
+});
+
+</script>
+</body>
+</html>
