@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mini-projet : les Boissons vont encore tirer la demande cet été</title>
+<style>
+  body { font-family: Calibri, Arial, sans-serif; margin: 24px; color: #0C101F; max-width: 900px; }
+  h1 { color: #222E76; font-size: 24px; margin-bottom: 4px; }
+  p.sous-titre { color: #4A4F5E; font-size: 15px; margin-top: 0; margin-bottom: 28px; }
+  h2 { color: #222E76; font-size: 19px; margin-top: 40px; }
+  svg { background: #fff; border: 1px solid #E3E6EC; display: block; }
+  select { font-size: 16px; padding: 4px 8px; }
+  #infobulle { position: absolute; pointer-events: none; opacity: 0; background: #0C101F; color: #fff;
+               padding: 6px 10px; border-radius: 6px; font-size: 14px; max-width: 260px; }
+  .legende { cursor: pointer; }
+  .point { cursor: pointer; }
+  .point:focus, rect.barre:focus { outline: 3px solid #E69F00; }
+  p.kpi { font-size: 16px; color: #0C101F; margin: 10px 0 0; }
+  p.aide { font-size: 14px; color: #6E7385; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<h1>Les Boissons vont encore tirer la demande cet été</h1>
+<p class="sous-titre">Ventes mensuelles 2025 par rayon, en milliers d'unités — à destination du service achats, pour préparer les commandes 2026.</p>
+
+<div id="infobulle"></div>
+
+<h2>1. Vue d'ensemble : trois rayons, une seule vraie rupture</h2>
+<p class="aide">Survolez un point pour sa valeur exacte, survolez le nom d'un rayon pour l'isoler, cliquez sur un point (ou la touche Entrée) pour l'étudier en détail ci-dessous.</p>
+<svg id="courbes" width="860" height="460" role="img" aria-labelledby="courbes-titre"><title id="courbes-titre">Évolution mensuelle des ventes de Boissons, Snacks et Hygiène en 2025</title></svg>
+
+<h2>2. Zoom sur un mois</h2>
+<label for="choixMois">Mois : </label><select id="choixMois"></select>
+<svg id="barres" width="640" height="320" role="img" aria-labelledby="barres-titre"><title id="barres-titre">Ventes par rayon pour le mois choisi, en milliers d'unités</title></svg>
+<p class="kpi" id="kpi"></p>
+
+<script src="lib/d3.min.js"></script>
+<script src="donnees/donnees.js"></script>
+<script>
+/* ------------------------------------------------------------
+   Page autonome : ouvrir index.html directement dans le navigateur.
+   Variable disponible : VENTES = [{ mois, categorie, ventes }]
+   ------------------------------------------------------------ */
+const infobulle = d3.select("#infobulle");
+const montrer = (event, texte) => infobulle.style("opacity", 1).html(texte)
+  .style("left", (event.pageX + 12) + "px").style("top", (event.pageY - 28) + "px");
+const cacher = () => infobulle.style("opacity", 0);
+
+const categories = ["Boissons", "Snacks", "Hygiène"];
+const mois = Array.from(new Set(VENTES.map(d => d.mois))).sort();
+const parMois = d3.group(VENTES, d => d.mois);
+const parCategorie = d3.group(VENTES, d => d.categorie);
+const parseMois = cle => d3.timeParse("%Y-%m")(cle);
+const valeur = (categorie, moisCle) => parCategorie.get(categorie).find(d => d.mois === moisCle).ventes;
+
+/* ---------- 1. Courbes annotées ---------- */
+const margeC = { haut: 20, droite: 95, bas: 40, gauche: 55 };
+const largeurC = 860 - margeC.gauche - margeC.droite;
+const hauteurC = 460 - margeC.haut - margeC.bas;
+
+const xC = d3.scaleTime().domain(d3.extent(mois, parseMois)).range([0, largeurC]);
+const yC = d3.scaleLinear().domain([0, 100]).range([hauteurC, 0]);
+
+const ligne = d3.line().x(d => xC(parseMois(d.mois))).y(d => yC(d.ventes));
+
+// couleur forte sur Boissons (le message), gris + styles de trait différents pour les autres (lisible en niveaux de gris)
+const styleSeries = {
+  "Boissons": { couleur: "#0C2D6B", largeur: 3, tiret: null },
+  "Snacks": { couleur: "#8A8A8A", largeur: 1.8, tiret: "6,4" },
+  "Hygiène": { couleur: "#B5B5B5", largeur: 1.8, tiret: "2,3" },
+};
+
+const svgC = d3.select("#courbes");
+const gC = svgC.append("g").attr("transform", `translate(${margeC.gauche},${margeC.haut})`);
+
+gC.append("g").attr("transform", `translate(0,${hauteurC})`).call(d3.axisBottom(xC).ticks(6));
+gC.append("g").call(d3.axisLeft(yC));
+gC.append("text").attr("transform", `translate(-42,${hauteurC / 2}) rotate(-90)`)
+  .attr("text-anchor", "middle").attr("font-size", 12).text("Ventes (milliers d'unités)");
+
+// annotation : la rupture correspond au lancement de la campagne d'été (cause probable, voir NOTE.md)
+const dateCampagne = parseMois("2025-06");
+gC.append("line").attr("x1", xC(dateCampagne)).attr("x2", xC(dateCampagne))
+  .attr("y1", 0).attr("y2", hauteurC).attr("stroke", "#999").attr("stroke-dasharray", "3,3");
+gC.append("text").attr("x", xC(dateCampagne) + 6).attr("y", 14)
+  .attr("font-size", 12).attr("fill", "#555").text("Campagne d'été");
+
+// curseur de sélection (déplacé au clic / changement de mois)
+const curseur = gC.append("line").attr("y1", 0).attr("y2", hauteurC)
+  .attr("stroke", "#E69F00").attr("stroke-width", 2).attr("opacity", 0);
+
+function deplacerCurseur(moisChoisi) {
+  curseur.attr("x1", xC(parseMois(moisChoisi))).attr("x2", xC(parseMois(moisChoisi))).attr("opacity", 1);
+}
+
+function isoler(categorieSurvolee) {
+  gC.selectAll("path.serie").attr("opacity", d => d[0].categorie === categorieSurvolee ? 1 : 0.15);
+  gC.selectAll("circle.point").attr("opacity", d => d.categorie === categorieSurvolee ? 1 : 0.15);
+  gC.selectAll("text.etiquette").attr("opacity", d => d[0].categorie === categorieSurvolee ? 1 : 0.4);
+}
+function reinitialiser() {
+  gC.selectAll("path.serie, circle.point").attr("opacity", 1);
+  gC.selectAll("text.etiquette").attr("opacity", 1);
+}
+
+for (const [categorie, serie] of parCategorie) {
+  serie.sort((a, b) => d3.ascending(a.mois, b.mois));
+  const style = styleSeries[categorie];
+
+  const chemin = gC.append("path")
+    .datum(serie)
+    .attr("class", "serie")
+    .attr("fill", "none")
+    .attr("stroke", style.couleur)
+    .attr("stroke-width", style.largeur)
+    .attr("d", ligne)
+    .on("mouseover", () => isoler(categorie))
+    .on("mouseout", reinitialiser);
+  if (style.tiret) chemin.attr("stroke-dasharray", style.tiret);
+
+  // points cliquables / au clavier : survol = valeur exacte, clic (ou Entrée) = zoom sur ce mois
+  gC.selectAll(`circle.point-${categorie}`)
+    .data(serie)
+    .join("circle")
+    .attr("class", "point")
+    .attr("cx", d => xC(parseMois(d.mois)))
+    .attr("cy", d => yC(d.ventes))
+    .attr("r", 4)
+    .attr("fill", style.couleur)
+    .attr("tabindex", 0)
+    .attr("role", "img")
+    .attr("aria-label", d => `${d.categorie}, ${d.mois} : ${d.ventes}`)
+    .on("mouseover", (event, d) => { isoler(d.categorie); montrer(event, `<b>${d.categorie}</b> — ${d.mois} : ${d.ventes}`); })
+    .on("mouseout", (event, d) => { reinitialiser(); cacher(); })
+    .on("focus", (event, d) => montrer(event, `<b>${d.categorie}</b> — ${d.mois} : ${d.ventes}`))
+    .on("blur", cacher)
+    .on("click", (event, d) => selectionnerMois(d.mois))
+    .on("keydown", (event, d) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectionnerMois(d.mois); } });
+
+  const dernier = serie[serie.length - 1];
+  gC.append("text")
+    .datum(serie)
+    .attr("class", "etiquette legende")
+    .attr("x", xC(parseMois(dernier.mois)) + 8)
+    .attr("y", yC(dernier.ventes))
+    .attr("dominant-baseline", "middle")
+    .attr("font-size", 13)
+    .attr("font-weight", categorie === "Boissons" ? "bold" : "normal")
+    .attr("fill", style.couleur)
+    .text(categorie)
+    .on("mouseover", () => isoler(categorie))
+    .on("mouseout", reinitialiser);
+}
+
+/* ---------- 2. Vue détaillée : barres du mois choisi ---------- */
+const margeB = { haut: 20, droite: 20, bas: 40, gauche: 50 };
+const largeurB = 640 - margeB.gauche - margeB.droite;
+const hauteurB = 320 - margeB.haut - margeB.bas;
+
+const xB = d3.scaleBand().domain(categories).range([0, largeurB]).padding(0.3);
+const yB = d3.scaleLinear().domain([0, 100]).range([hauteurB, 0]); // domaine fixe : comparable d'un mois à l'autre
+
+const gB = d3.select("#barres").append("g").attr("transform", `translate(${margeB.gauche},${margeB.haut})`);
+gB.append("g").attr("transform", `translate(0,${hauteurB})`).call(d3.axisBottom(xB));
+gB.append("g").call(d3.axisLeft(yB));
+
+d3.select("#choixMois").selectAll("option").data(mois).join("option")
+  .attr("value", d => d).text(d => d.split("-").reverse().join("/"));
+
+function mettreAJourBarres(moisChoisi) {
+  const donneesMois = VENTES.filter(d => d.mois === moisChoisi);
+
+  const barres = gB.selectAll("rect.barre")
+    .data(donneesMois, d => d.categorie)
+    .join(
+      entrer => entrer.append("rect")
+        .attr("class", "barre")
+        .attr("x", d => xB(d.categorie))
+        .attr("width", xB.bandwidth())
+        .attr("y", hauteurB)
+        .attr("height", 0)
+        .attr("tabindex", 0)
+        .attr("role", "img"),
+      mettre => mettre,
+      sortir => sortir.remove()
+    );
+
+  barres
+    .attr("fill", d => styleSeries[d.categorie].couleur)
+    .attr("aria-label", d => `${d.categorie} : ${d.ventes}, ${(croissanceDepuisJanvier(d.categorie, moisChoisi)).toFixed(0)} % depuis janvier`)
+    .on("mouseover", (event, d) => montrer(event, `<b>${d.categorie}</b> : ${d.ventes}<br>${evolutionTexte(d.categorie, moisChoisi)}`))
+    .on("mouseout", cacher)
+    .on("focus", (event, d) => montrer(event, `<b>${d.categorie}</b> : ${d.ventes}<br>${evolutionTexte(d.categorie, moisChoisi)}`))
+    .on("blur", cacher);
+
+  barres.transition().duration(700)
+    .attr("y", d => yB(d.ventes))
+    .attr("height", d => hauteurB - yB(d.ventes));
+
+  afficherKpi(moisChoisi);
+}
+
+function croissanceDepuisJanvier(categorie, moisChoisi) {
+  const janvier = valeur(categorie, "2025-01");
+  return ((valeur(categorie, moisChoisi) - janvier) / janvier) * 100;
+}
+function evolutionTexte(categorie, moisChoisi) {
+  if (moisChoisi === "2025-01") return "mois de référence (janvier)";
+  const pct = croissanceDepuisJanvier(categorie, moisChoisi);
+  const signe = pct >= 0 ? "+" : "";
+  return `${signe}${pct.toFixed(0)} % depuis janvier`;
+}
+function afficherKpi(moisChoisi) {
+  const texte = categories.map(c => `${c} ${evolutionTexte(c, moisChoisi)}`).join(" · ");
+  d3.select("#kpi").text(moisChoisi === "2025-01" ? "Janvier : mois de référence pour les comparaisons ci-dessous." : texte);
+}
+
+function selectionnerMois(moisChoisi) {
+  d3.select("#choixMois").property("value", moisChoisi);
+  deplacerCurseur(moisChoisi);
+  mettreAJourBarres(moisChoisi);
+}
+
+d3.select("#choixMois").on("change", (event) => selectionnerMois(event.target.value));
+
+selectionnerMois("2025-12"); // on part du bilan de fin d'année, celui qui doit motiver la commande 2026
+</script>
+</body>
+</html>
